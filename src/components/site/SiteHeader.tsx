@@ -8,6 +8,7 @@ const navigation = [
   ['beranda', 'Beranda'],
   ['tentang', 'Tentang'],
   ['divisi', 'Divisi'],
+  ['pengurus', 'Pengurus'],
   ['publikasi', 'Publikasi & Riset'],
   ['kegiatan', 'Kegiatan'],
   ['rekrutmen', 'Rekrutmen'],

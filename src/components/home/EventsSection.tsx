@@ -1,40 +1,13 @@
-import { Icon, type IconName } from '@/components/site/Icon';
+import Image from 'next/image';
 
-const events: {
-  label: string;
-  title: string;
-  description: string;
-  details: [IconName, string][];
-  audience: string;
-  action: string;
-}[] = [
+const documentations = [
   {
-    label: 'Contoh seminar',
-    title: 'Capital Market Summit 2026: Strategi Portofolio Hadapi Dinamika Global',
-    description:
-      'Seminar terpadu mengulas arah suku bunga acuan, prospek sektor industri dasar, dan manajemen alokasi aset menyambut tahun baru.',
-    details: [
-      ['calendar', 'Sabtu, 28 Nov 2026'],
-      ['clock', '09.00 – 12.30 WIB'],
-      ['pin', 'Auditorium Kampus B'],
-      ['badge', 'E-Sertifikat'],
-    ],
-    audience: 'Jadwal ilustrasi',
-    action: 'Daftar Seminar',
+    src: '/images/hero-community-v3.png',
+    alt: 'Dokumentasi kegiatan komunitas GIBEI',
   },
   {
-    label: 'Contoh pelatihan',
-    title: 'Sekolah Pasar Modal (SPM) Level 1 & 2 Mitra Phintraco Sekuritas',
-    description:
-      'Workshop interaktif 4 sesi mempelajari mekanisme pembukaan rekening efek saham, dasar charting teknikal, dan evaluasi rasio keuangan.',
-    details: [
-      ['calendar', 'Batch IV · Des 2026'],
-      ['clock', '4 Sesi (16 Jam)'],
-      ['devices', 'Hybrid (Lab & Daring)'],
-      ['users', 'Civitas Akademika UISI'],
-    ],
-    audience: 'Informasi akan diperbarui',
-    action: 'Registrasi SPM',
+    src: '/images/hero-learning-v2.png',
+    alt: 'Dokumentasi pembelajaran literasi pasar modal GIBEI',
   },
 ];
 
@@ -48,45 +21,26 @@ export function EventsSection() {
     >
       <div className="container">
         <div className="section-heading">
-          <p className="eyebrow">Agenda Terjadwal</p>
-          <h2 id="events-title">Kegiatan &amp; Seminar Mendatang</h2>
+          <p className="eyebrow">Dokumentasi</p>
+          <h2 id="events-title">Foto &amp; Dokumentasi Kegiatan GIBEI</h2>
           <p>
-            Tingkatkan wawasan literasi finansial Anda melalui sesi pelatihan interaktif dan
-            talkshow bersama praktisi bursa.
+            Arsip visual momen pembelajaran, pelatihan, dan kolaborasi anggota GIBEI.
           </p>
         </div>
-        <p className="section-note centered" id="event-note">
-          Agenda contoh · jadwal dan tautan pendaftaran resmi belum tersedia.
-        </p>
-        <div className="events-grid">
-          {events.map((event, index) => (
-            <article className="event-card" key={event.title}>
-              <span className={`tag${index === 0 ? ' tag-green' : ''}`}>
-                <span className="status-dot" />
-                {event.label}
-              </span>
-              <h3>{event.title}</h3>
-              <p>{event.description}</p>
-              <ul className="event-details">
-                {event.details.map(([icon, label]) => (
-                  <li key={label}>
-                    <Icon name={icon} />
-                    <span>{label}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="event-footer">
-                <span>{event.audience}</span>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled
-                  aria-describedby="event-note"
-                >
-                  {event.action}
-                </button>
+
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+          {documentations.map(({ src, alt }) => (
+            <figure key={src} className="m-0 overflow-hidden rounded-2xl border border-[#e7edf4] bg-white">
+              <div className="relative aspect-[4/3] w-full bg-[#f8fafc]">
+                <Image
+                  src={src}
+                  alt={alt}
+                  fill
+                  sizes="(max-width: 640px) 100vw, 50vw"
+                  className="object-cover"
+                />
               </div>
-            </article>
+            </figure>
           ))}
         </div>
       </div>

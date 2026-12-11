@@ -1,0 +1,161 @@
+# Checklist: Admin Dashboard Landing Page (Approved Spec v2)
+
+**Spec:** `tasks/spec-admin-dashboard.md`
+**Plan:** `tasks/plan-admin-dashboard-v2.md`
+**Scope:** One admin; four sections; Supabase; draft→published; no review; preserve public markup/layout + titles + other sections.
+**Rules:** One task at a time; write failing test first where practical; acceptance + verification required; dependencies ordered; **S/M only; no task >5 files**; no implementation before plan approval; no remote DB; no secrets; no test weakened; no overwriting existing untracked work; inspect `git status` first.
+**Status:** P1-01 complete; P1-02 not started. Earlier checklist human review approved; proceeding one task at a time.
+**Existing conflicts:** untracked scaffolding says **3 admins**; approved user scope is **one admin**. Older drafts mention `review`, 3-admin, or broader sections; reconcile rather than silently canceling. `next-env.d.ts`, existing tasks, `src/lib/admin`, `supabase`, `tests/unit`, and `docs/rebuild-v2.md` are not blank slate.
+
+## Phase 1 — Foundation
+
+- [x] **P1-01 Reconcile spec + existing scaffolding + contracts.**
+  Inspect existing untracked `src/lib/admin`, `supabase`, `tests`, and drafts. Correct contracts to match one-admin + four sections + no review; verify fields, `PublishStatus`, `AssetKind`, `FORBIDDEN_INPUT_KEYS`, validation, no `events`; record conflicts; don’t overwrite blindly.
+  **Acceptance:** contracts + validation match approved scope; stale “3 admin” wording corrected; no mass-assignment keys; no forbidden fields; no claims existing code works; conflicts documented.
+  **Verification:** relevant `node --test "tests/unit/*.test.ts"`; `pnpm typecheck`; `git diff` review; no remote.
+  **Dependencies:** None. **Scope:** S.
+  **Files likely touched:** `src/lib/admin/contracts.ts`; `src/lib/admin/validation.ts`; `src/lib/admin/seed.ts`; `tests/unit/admin-validation.test.ts`; `tasks/spec-admin-dashboard.md`. *(Do not edit tasks/spec unless correction approved.)*
+  **Bukti:** Node `v24.22.1`; full unit **6/6 passed**; `pnpm typecheck` **passed**; `pnpm build` **passed**; changed-files ESLint **passed**; no test weakened. Conflicts recorded in `tasks/plan-admin-dashboard-v2.md`, incl. **one admin vs existing 3**, `FORBIDDEN_INPUT_KEYS` `role`/`status` + per-action allowlist, `Public*` audit/draft removal, `.event-card` baseline check, seed verification, stale comments. Repo-wide lint blocked only by **4 unchanged `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs` warnings**. `pnpm test:ui` not run: `playwright` + `@axe-core/playwright` unavailable.
+  **Corrections made:** `AdminUser` one active admin; `Public*` omit `createdAt`, `updatedAt`, `status`; `FORBIDDEN_INPUT_KEYS` add server-controlled + admin-role + camel/snake aliases; correct unit-test command in `tasks/spec-admin-dashboard.md`. `seed.ts` inspected; **not changed**; `supabase` draft inspected; **not applied**; plan not changed.
+
+- [ ] **P1-02 Add verified Supabase SSR + safe env placeholders.**
+  Confirm `@supabase/ssr` latest compatible version + official Next 16 + Supabase guidance; add dependency only after separate approval; add non-secret env names; retain `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no `service_role`; no `.env.local`.
+  **Acceptance:** dependency pinned through pnpm; `.env.example` has placeholders only; no secret printed; no runtime claim without env test; lockfile updated; `NEXT_PUBLIC_*` contains publishable key only.
+  **Verification:** `pnpm install`, `pnpm typecheck`, `pnpm build`, `git diff --check`, secret scan, confirm `.env.local` untouched.
+  **Dependencies:** P1-01. **Scope:** S.
+  **Files likely touched:** `package.json`; `pnpm-lock.yaml`; `.env.example`.
+
+- [ ] **P1-03 Server Supabase session + `requireAdmin`.**
+  Create per-request server client using cookies; read session server-side; `requireAdmin()` checks `auth.uid()` + active one-admin `admins` membership; no client DB; no service-role; no render-only protection; safe generic denial.
+  **Acceptance:** anonymous + non-admin rejected; active admin accepted; session restored/refreshed per official provider pattern; secure cookies; no secrets in output; auth check can be tested; RLS still independently enforces.
+  **Verification:** unit tests with mocked `auth.getUser` + `admins`; `pnpm lint`; `pnpm typecheck`; `pnpm build`; later RLS negative.
+  **Dependencies:** P1-02. **Scope:** M.
+  **Files likely touched:** `src/lib/supabase/server.ts`; `src/lib/admin/auth.ts`; `tests/unit/admin-auth.test.ts`.
+
+- [ ] **P1-04 Reversible one-admin schema + RLS + ordered content + safe seed.**
+  Reconcile existing `supabase/migrations/20261205000000_admin_dashboard.sql`, not create duplicate; schema `admins`, `assets`, `divisions`, `members`, `research`, `documentation`; no `events`. One active admin; `is_admin()`; `auth.uid()`; `is_active`; FK; checks; indexes; `status`, `sort_order`, `created_at`, `updated_at`; `draft|published`; `updated_at` trigger; safe field types + limits. Public reads only `published`; admin mutations only `is_admin`; `with check`; public field safety; asset FKs; deterministic order. Reversible; seed current content labeled contoh; reproduce 8 + 4 + current research + 2 docs when accurate; no invented official content.
+  **Acceptance:** apply re-run on empty isolated DB; rollback; anonymous + non-admin read private/draft denied + mutation denied; admin mutate; public reads only published; order; one active admin; no service role; no secrets; no old schema touched; no remote; no duplicate stale migration.
+  **Verification:** `supabase start`; `supabase db reset`; `supabase test db`; rerun reset; RLS negative + positive tests; `pnpm typecheck`.
+  **Dependencies:** P1-01; P1-03. **Scope:** M.
+  **Files likely touched:** `supabase/migrations/20261205000000_admin_dashboard.sql`; `supabase/tests/admin_dashboard.sql`; `src/lib/admin/seed.ts`; `tests/unit/admin-seed.test.ts`. *(List ≤5; reconcile existing file.)*
+
+- [ ] **P1-05 Protected admin shell + login/logout + four nav sections.**
+  `/admin/login`; `/admin`; `/admin/divisi`; `/admin/pengurus`; `/admin/riset`; `/admin/dokumentasi`; server-side protection on every page + layout + action + route + RLS; no render-only; no public signup; no `service_role`; login/logout server actions; error/success; accessible keyboard + responsive shell; no public change; placeholders okay until vertical slices.
+  **Acceptance:** anonymous + non-admin denied server-side + API + RLS; admin can login/logout; only `/admin/login` public within admin; four nav items; active state; labels + focus; 320px + wider; no secrets.
+  **Verification:** auth negative + positive tests; `pnpm lint`; `pnpm typecheck`; `pnpm build`; Playwright keyboard + a11y + responsive; verify public unchanged.
+  **Dependencies:** P1-03; P1-04. **Scope:** M.
+  **Files likely touched:** `src/app/admin/layout.tsx`; `src/app/admin/page.tsx`; `src/app/admin/login/page.tsx`; `src/app/admin/login/actions.ts`; `src/app/admin/actions.ts`.
+
+### Checkpoint P1-CP — Foundation
+- [ ] Relevant tests + `pnpm lint` + `pnpm typecheck` + `pnpm build`.
+- [ ] Admin protected; one active admin; no public signup; no service-role; no secrets.
+- [ ] RLS negative + positive; migration + seed on isolated DB if available.
+- [ ] Public landing no-change baseline recorded; **not claim passed unless run**.
+- [ ] Human review before proceeding.
+
+## Phase 2 — Assets
+
+- [ ] **P2-01 Private asset storage + safe serving + metadata.**
+  Create private Supabase Storage bucket; storage policies; server-side signed URL or app route serving; safe object names; `assets` metadata checks; `is_public`; kind/mime/size/width/height/alt/caption/title; `storage_path`; `bucket`. Public serving requires published reference + safe published asset; admin serving requires `is_admin`; no public raw dir; no service-role; safe cache headers + content type.
+  **Acceptance:** valid published image + document served; draft/unreferenced/private denied anonymous; admin can access private; no path traversal; no signed URL leakage of private asset; public static fallback still works; referenced safe delete remains pending.
+  **Verification:** Supabase Storage + RLS tests; unit route tests; auth negative; `pnpm lint`; `pnpm typecheck`.
+  **Dependencies:** P1-04; P1-05. **Scope:** M.
+  **Files likely touched:** `supabase/migrations/20261211000000_admin_dashboard_assets.sql`; `src/app/api/assets/[id]/route.ts`; `src/lib/admin/assets.ts`; `supabase/tests/admin_dashboard_assets.sql`; `tests/unit/asset-serving.test.ts`.
+
+- [ ] **P2-02 Protected upload + server validation + conservative limits.**
+  Route Handler (not Server Action body-size workaround); admin-only; allowed kinds; image JPEG/PNG/WebP; PDF; slides `.ppt/.pptx`; documents `.doc/.docx`/approved text only; verify actual content **signature** + server MIME + extension only as secondary + size + required fields + safe generated name; reject SVG/HTML/executable + MIME palsu + oversized + unsafe paths + unknown keys; conservative per-kind size limits pending confirmation; no client-only checks; no secrets.
+  **Acceptance:** valid accepted; invalid type + invalid signature + oversized + spoofed MIME + SVG + HTML + exec + unsafe name rejected; admin-only; server-created `id` + `storage_path`; `alt` + metadata validated; upload returns safe fields; partial upload cleanup; no service role.
+  **Verification:** unit validation + route tests; `node --test "tests/unit/*.test.ts"`; `pnpm lint`; `pnpm typecheck`.
+  **Dependencies:** P1-05; P2-01. **Scope:** M.
+  **Files likely touched:** `src/app/api/admin/assets/route.ts`; `src/lib/admin/asset-validation.ts`; `src/lib/admin/assets.ts`; `tests/unit/asset-validation.test.ts`; `tests/unit/asset-route.test.ts`.
+
+- [ ] **P2-03 Reusable upload UI + safe replace + safe delete.**
+  `AssetUpload` reusable for member/documentation/research cover/research file; label + required alt + optional caption + accepted type hints + error/success; upload `FormData`; replace checks references; delete checks `members.photo_asset_id`, `research.file_asset_id`, `research.cover_asset_id`, `documentation.image_asset_id`, storage references; don’t break published; safe storage + DB removal; no deleting unrelated files; no safe-delete weakening.
+  **Acceptance:** admin add/replace/remove; referenced safe delete blocked or safe migration offered; unreferenced delete removes object + metadata; failed upload/DB sync cleans partial; revalidate `/`; error/success; keyboard; no visual public change.
+  **Verification:** unit reference + delete + replace tests; Playwright upload + reject + keyboard; `pnpm lint`; `pnpm typecheck`.
+  **Dependencies:** P1-05; P2-01; P2-02. **Scope:** M.
+  **Files likely touched:** `src/app/api/admin/assets/[id]/route.ts`; `src/lib/admin/assets.ts`; `src/components/admin/AssetUpload.tsx`; `tests/unit/asset-delete.test.ts`; `tests/unit/asset-references.test.ts`.
+
+### Checkpoint P2-CP — Assets
+- [ ] Valid + invalid + oversized + spoofed + SVG/HTML/exec rejection; valid accepted.
+- [ ] Admin-only; anonymous no private; published-only public; safe name; alt; safe replace/delete; referenced + unreferenced + partial failure.
+- [ ] `pnpm lint` + `pnpm typecheck` + `pnpm build`; no regressions; human review.
+
+## Phase 3 — Vertical slices per section
+
+### P3-01 — Divisi
+- [ ] **Divisi CRUD + public rendering + revalidation + no-change.**
+  Admin list/form; create/edit/delete; `title`, `description`, `icon` (must match `IconName`; no HTML), `highlight`, `status`, `sort_order`; server validation + auth + RLS + forbidden keys; safe projection; `created_at`/`updated_at` server-controlled; `draft`/`published`; reorder; revalidate `/`. Public `DivisionsSection` reads `published` ordered + fallback; preserve markup/styles/anchor/heading/eyebrow/layout + `division-highlight`; `highlight` not hardcoded to `Strategy`; default 8 + Strategy highlight when seeded; section title/eyebrow not editable.
+  **Acceptance:** admin add/edit/delete/order/publish/unpublish; invalid rejected; no mass assignment; draft no leak; published ordered; other section title/layout unchanged; no visual change when content unchanged; no regression in `.division-card` count + grid.
+  **Verification:** unit + RLS + rendering + order + no-change + no-draft-leak; `pnpm lint`; `pnpm typecheck`; `pnpm build`; `pnpm test:ui`.
+  **Dependencies:** P1-05; P1-04; P2 not required. **Scope:** M.
+  **Files likely touched:** `src/app/admin/divisi/page.tsx`; `src/app/admin/divisi/actions.ts`; `src/components/admin/DivisionsAdmin.tsx`; `src/components/home/DivisionsSection.tsx`; `tests/unit/divisions.test.ts`.
+
+### P3-02 — Anggota Pengurus
+- [ ] **Members CRUD + optional photo + alt + ordering + published rendering.**
+  Create/edit/delete; `name`, `role`, optional `photo_asset_id`, `status`, `sort_order`; photo alt from `assets.alt`; safe asset reference; required alt for informative photo; `alt=''` only decorative; optional photo; current placeholder fallback; don’t mark placeholders official; `member-photo-label` behavior verified; preserve member card markup + `Image` + grid + `sizes` + current fallback; section title/eyebrow/description/note/layout static; revalidate.
+  **Acceptance:** admin add/edit/delete/reorder/publish/unpublish + upload/replace/remove photo; alt validated; only published; ordered; no draft/internal leak; no broken image; no visual change when content unchanged; no official claims.
+  **Verification:** unit + RLS + upload + rendering + no-change + no-draft-leak; `pnpm lint`; `pnpm typecheck`; `pnpm build`; `pnpm test:ui`.
+  **Dependencies:** P1-05; P1-04; P2. **Scope:** M.
+  **Files likely touched:** `src/app/admin/pengurus/page.tsx`; `src/app/admin/pengurus/actions.ts`; `src/components/admin/MembersAdmin.tsx`; `src/components/home/MembersSection.tsx`; `tests/unit/members.test.ts`.
+
+### Checkpoint P3-CP1 — Divisi + Anggota Pengurus
+- [ ] Tests + `pnpm lint` + `pnpm typecheck` + `pnpm build`.
+- [ ] No-change; no-draft-leak; order + status; public unchanged; no regression.
+- [ ] Human review.
+
+### P3-03 — Riset Terkini Mahasiswa
+- [ ] **Research CRUD + HTTPS/file CTA + optional cover + ordering + published rendering.**
+  Create/edit/delete; `category`, `date` date-only valid, `title`, `description`, `author`, `action_label`, optional `link_url` **HTTPS only** or `file_asset_id` **PDF/slide/dokumen**, optional `cover_asset_id`, `status`, `sort_order`. Server validation + auth + RLS + safe projection. CTA active only when safe destination; no broken CTA; `action_label`; file terbit = version terunduh; optional cover rendered only if safe + layout-preserving; disabled appearance preserved when no destination; static **disclaimer** + section title + eyebrow + layout unchanged; no “Pratinjau konten” contradiction once safely replaced; revalidate.
+  **Acceptance:** admin add/edit/delete/reorder/publish/unpublish; upload/replace/remove file + cover; HTTPS + file validation; no `javascript:`, `data:`, `http`, malformed URL; invalid date rejected; only published; ordered; no draft/internal leak; no invented content; no visual change when content unchanged.
+  **Verification:** unit + RLS + upload + CTA + rendering + no-change + no-draft-leak; `pnpm lint`; `pnpm typecheck`; `pnpm build`; `pnpm test:ui`.
+  **Dependencies:** P1-05; P1-04; P2. **Scope:** M.
+  **Files likely touched:** `src/app/admin/riset/page.tsx`; `src/app/admin/riset/actions.ts`; `src/components/admin/ResearchAdmin.tsx`; `src/components/home/PublicationSection.tsx`; `tests/unit/research.test.ts`.
+
+### P3-04 — Foto & Dokumentasi Kegiatan GIBEI
+- [ ] **Documentation CRUD + image + alt + optional caption + ordering + published rendering.**
+  Create/edit/delete; `image_asset_id` or safe `image_path`; `image_asset_id` for new uploads; required `alt`; optional `caption`; `status`; `sort_order`. Preserve `id="kegiatan"`; eyebrow **Dokumentasi**; title **Foto & Dokumentasi Kegiatan GIBEI**; description; no event model; no title/description event fields; no registration; no `event-card` conversion. Public `EventsSection` renders `published` ordered; `<figure>` + `Image fill` + `sizes` + `object-cover` + `aspect-[4/3]` + `4/3`; optional caption only if safe + layout-preserving; current two images fallback; no caption = no visual change; revalidate.
+  **Acceptance:** admin add/edit/delete/reorder/publish/unpublish + upload/replace/remove image; alt required; caption optional; safe source; no draft leak; only published; no event; no visual change when content unchanged; current docs can map.
+  **Verification:** unit + RLS + upload + rendering + no-change + no-draft-leak; `pnpm lint`; `pnpm typecheck`; `pnpm build`; `pnpm test:ui`; verify actual event test baseline + `.event-card` vs `<figure>` mismatch without weakening.
+  **Dependencies:** P1-05; P1-04; P2. **Scope:** M.
+  **Files likely touched:** `src/app/admin/dokumentasi/page.tsx`; `src/app/admin/dokumentasi/actions.ts`; `src/components/admin/DocumentationAdmin.tsx`; `src/components/home/EventsSection.tsx`; `tests/unit/documentation.test.ts`.
+
+### Checkpoint P3-CP2 — Riset + Dokumentasi
+- [ ] Tests + `pnpm lint` + `pnpm typecheck` + `pnpm build`.
+- [ ] No-change; no-draft-leak; disclaimer + section titles/layout static; no broken CTA; no event.
+- [ ] Human review.
+
+## Phase 4 — Cross-section + final quality
+
+- [ ] **P4-01 Cross-section contract + draft/published + order + validation + revalidation + safe rendering.**
+  Confirm shared server validation; no mass assignment; only admin can set `status` + `sort_order`; server-controlled `id`, `created_at`, `updated_at`, `owner_admin_id`, `is_public`, `storage_path`, etc.; no `review`; no extra roles; `PublishStatus` only `draft|published`; `sort_order` integer + reorder transaction + deterministic secondary key; `updated_at`; `revalidatePath('/')`; safe public projections; no draft leak; safe fallback matching approved DB empty/unavailable policy; no accidental overwrite of admin-published content; no-change; all four sections; other sections + section titles + layout static.
+  **Acceptance:** cross-section tests prove draft→published, publish/unpublish, edit, delete, reorder, asset replace trigger revalidation; invalid fields rejected; no forbidden keys; no role escalation; no mass assignment; only published rendered; safe fallback; no visual regression.
+  **Verification:** `node --test "tests/unit/*.test.ts"`; targeted Playwright; `pnpm lint`; `pnpm typecheck`; `pnpm build`; `pnpm test:ui`.
+  **Dependencies:** P3-01; P3-02; P3-03; P3-04. **Scope:** M.
+  **Files likely touched:** `src/lib/admin/contracts.ts`; `src/lib/admin/validation.ts`; `tests/unit`; `tests/browser`.
+
+- [ ] **P4-02 Security + authorization + hardening + a11y + responsive + full regression.**
+  Apply security hardening: auth on every page + mutation + route + RLS; no service-role client; no secrets; server validation; injection + XSS + CSRF; safe upload + signature + size + MIME + name + alt; safe delete; no private/draft leak; no own crypto; no mass assignment; no open redirects except verified HTTPS CTA; rate-limit verification if available; no weakening checks. Admin + public accessibility + keyboard + focus + labels + error/success + confirmation; responsive 320px + wider + 200% zoom; public no-change + no regressions + existing test baseline.
+  **Acceptance:** negative auth + RLS + upload + injection + XSS + CSRF + secrets + least privilege tests; a11y + responsive admin + public; no test weakened; no check disabled; honest report of anything unverified.
+  **Verification:** `pnpm lint`; `pnpm typecheck`; `pnpm build`; `node --test "tests/unit/*.test.ts"`; `pnpm test:ui`; targeted security tests; `supabase test db`; secret scan; `git diff`; `git status`.
+  **Dependencies:** P1; P2; P4-01. **Scope:** M.
+  **Files likely touched:** `src/lib/admin`; `src/app/admin`; `src/app/api`; `tests/unit`; `tests/browser`. *(Verification checkpoint; avoid task >5 actual files.)*
+
+- [ ] **P4-03 Admin guide + safe one-admin bootstrap + reset + seed + env + conflicts + revalidation.**
+  Clean start; `.env` placeholders only; isolated migration; `supabase db reset`; safe seed; create one Supabase Auth admin + `admins` row **without password in repo/log**; verify no other active admin; password reset owner + process; reset/revalidate; login/logout; per-section guide incl Dokumentasi; upload + alt + caption; link/file for research; draft/published; order; replace/delete; safe backup/restore; conflicts vs older untracked + rebuild-v2 + PRD; don’t modify old plans; no remote/production apply; no secrets.
+  **Acceptance:** another admin can follow docs; no secret; safe account creation; reset; seed; migration; env; revalidation; per-section; out-of-scope; honest verification status; no claims runtime DB checked without evidence.
+  **Verification:** docs checklist; clean isolated `supabase db reset` + `supabase db reset` rerun; `pnpm lint`; `pnpm typecheck`; `pnpm build`.
+  **Dependencies:** P4-01; P4-02. **Scope:** S.
+  **Files likely touched:** `docs/admin-dashboard.md`; `.env.example`; `README.md`. *(SQL safe bootstrap as appendix in docs, not secret; don’t overwrite migration.)*
+
+- [ ] **P4-04 Final full verification + code review + scope audit + honest report.**
+  Run full relevant checks against current code; inspect diff; verify no orthogonal changes; no test weakened; no generated `next-env.d.ts` change included unless separately agreed; no secrets; no remote; no production; no public change; all acceptance criteria; conflicts; what ran + what didn’t + failures + unverified runtime/DB + environment limitations. Use `code-review-and-quality`, `security-and-hardening`, `frontend-ui-engineering`, `api-and-interface-design`, `test-driven-development`, `doubt-driven-development`.
+  **Acceptance:** full verification passes in available env; if check cannot run, exact reason + what remains unverified; no false “done”; plan/spec updated if decisions change; user review.
+  **Verification:** `pnpm lint`; `pnpm typecheck`; `pnpm build`; `node --test "tests/unit/*.test.ts"`; `pnpm test:ui`; relevant Supabase tests; `git diff --check`; `git status`.
+  **Dependencies:** P4-01; P4-02; P4-03. **Scope:** M.
+  **Files likely touched:** None up front; inspect `git diff` + `git status`; any fix requires a specific verified task, not an unscoped rewrite.
+
+### Checkpoint P4-CP / Final
+- [ ] All acceptance criteria met or explicitly reported unverified.
+- [ ] Four sections complete; scope discipline; no test weakened; no regressions; public unchanged; one admin; no review.
+- [ ] Full checks + human review.

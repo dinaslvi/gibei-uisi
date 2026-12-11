@@ -1,0 +1,195 @@
+# Sprint 2 — Coding Standard, Clean Code & Refactoring
+
+**Repository:** https://github.com/dinaslvi/gibei-uisi
+**Branch:** `feature/sprint2-clean-code`
+**Base:** `main @ e87ac05d70893743d4a98d3e57074f630fc09911`, including merged PR #75
+**PR Sprint 2:** pending (not opened/pushed by this work)
+**Scope:** one small, behavior-preserving refactoring slice + honest Sprint 2 report; not a rewrite and not all five smells.
+
+---
+
+## A. Rencana
+
+### 1. Coding standard yang dipakai tim
+
+The existing repo conventions are adopted rather than inventing a separate style:
+
+- **Next.js `16.4.6`, React `19.3.1`, TypeScript `5.9.3`, App Router.**
+- TypeScript `strict`; no `any`; server components by default; client components only for interactivity.
+- **ESLint + Next Core Web Vitals + Next TypeScript**, `eslint . --max-warnings 0`; no warnings.
+- **pnpm `10.24.0`, Node.js `24.22.1`.**
+- **PascalCase** components/types, **camelCase** variables/functions, **UPPER_SNAKE_CASE** named constants.
+- Names explain purpose. Functions are small and do one task. No duplicated logic. No magic number where meaning matters.
+- **Single quotes, semicolons, named exports, `@/*`.**
+- Comments explain *why*, not what. No feature change mixed into refactoring. No test weakened.
+- Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`, `node --test "tests/unit/*.test.ts"`, `pnpm test:ui`, `git diff --check`, secret scan.
+- Windows uses repo `next dev/build --webpack`; don’t replace. `.env`, secrets, remote production, generated `next-env.d.ts`, logs, and test data are not changed.
+- Formatting-only + formatter setup are not part of this slice. Prettier / `jscpd` / Lizard require separate approval and a new baseline.
+
+Team items still needing confirmation: named owners, formatter, shared breakpoint source, complexity/coverage thresholds, reviewer, sprint duration, and which conflicts are approved.
+
+### 2. Baseline awal
+
+Recorded on `main`, then rerun baseline on `main @ e87ac05` before starting this branch. Baseline **18/18 unit passed**, `pnpm lint` passed, `pnpm typecheck` passed, `pnpm build` passed, `git diff --check` passed; checkout clean.
+
+Environment at baseline + after:
+
+```text
+Node   v26.15.0 (project requests 24.22.1)
+pnpm   10.24.0
+Next   16.4.6
+React  19.3.1
+TS     5.9.3
+```
+
+Relevant starting inventory included `SiteHeader.tsx` (126 lines), `DivisionsSection.tsx` (88), `PublicationSection.tsx` (76), `MembersSection.tsx` (66), `EventsSection.tsx` (49), `AdminShell.tsx` (75). Line count is not a complexity measurement.
+
+Baseline attempts that could not be measured:
+
+- `jscpd`: command not found; no cloned-code percentage.
+- `Lizard`: command not found; no cyclomatic complexity / NLOC numeric baseline.
+- `pnpm test:ui`: `Cannot find package 'playwright'`; `@axe-core/playwright` unavailable.
+- Coverage and Prettier checks: not run.
+- **Carry-over `pnpm audit`:** Phase 1 recorded five pre-existing transitive advisories (`cross-spawn`, `minimatch`); not fixed in this refactoring.
+
+### 3. Minimal 5 code smell + teknik
+
+| # | Code smell | Bukti aktual | Teknik refactoring | Sprint 2 status |
+|---|---|---|---|---|
+| 1 | **Long Method** | `SiteHeader` first `useEffect`, original lines 24–73; `updateActiveSection` has scroll-spy + header + scheduling | **Extract Method**; then **Extract Hook**: `useScrollSpy`, `useHeaderOffset`, `scheduleUpdate`, `isAtPageBottom` | **Partially addressed:** `isAtPageBottom` extracted; method/component not fully shortened; rest pending |
+| 2 | **Large Class / Large Component** | `SiteHeader` combines scroll-spy, header offset, responsive menu, dismissal, navigation, rendering | **Extract Class**; React **Extract Hook + Component**: `MainNavigation`, `MenuToggle`, `useScrollSpy`, `useHeaderOffset`, `useMenuDismissal`, `useResponsiveMenu` | **Pending**; preserve markup + keyboard + responsive + public output |
+| 3 | **Duplicate Code** | `DivisionsSection`, `MembersSection`, `PublicationSection`, `EventsSection` repeat `<section>`, `.container`, `.section-heading`, title/eyebrow shell | **Extract Method** → **Extract Component**: `Section`, `SectionHeading` / `SectionShell` | **Pending**; don’t merge different markup or alter section titles/layout |
+| 4 | **Magic Number** | `SiteHeader` `scrollPaddingTop + 2`, `scrollHeight - 2`, `min-width: 1200px`, `'beranda'`; `2` replaced in scroll checks | **Replace Magic Number with Constant**: `BOTTOM_SCROLL_TOLERANCE_PX`, `SCROLL_PADDING_TOLERANCE_PX`, `DESKTOP_NAV_MIN_WIDTH_PX`, `INITIAL_ACTIVE_SECTION_ID`; shared CSS breakpoint | **Partially addressed:** two scroll `2`s named; `1200` + other smells pending; tolerance `2`, not `1200`, extracted |
+| 5 | **Poor Naming + Primitive Obsession** | `current`, `frame`, `open`, `navigate`, `disposed`; `navigation` tuple `[id,label]`, `id`, `label` accessed positionally | **Rename** + **Introduce Parameter Object**: `currentSectionId`, `animationFrameId`, `isNavigationOpen`, `navigateToSection`, `isDisposed`, `NavigationItem` | **Pending**; no rendered output change |
+
+**Additional verified smell, not counted among the minimum five:** `DivisionsSection` checks `division.title === 'Strategy'`, while `Division` has `highlight`. Pending **Replace Conditional with Field / introduce `highlight`**, preserving eight sections + one `division-highlight` + Strategy seed. No `events`, no `review`, no extra roles.
+
+### 4. Division per anggota
+
+Names are placeholders; team membership is not in repo.
+
+| Anggota | Tugas | Batas + verification |
+|---|---|---|
+| **A1** | `SiteHeader` Extract Method + Magic Number; own `isAtPageBottom`, scroll `+2`s + `scrollHeight -2`, tests | Boundary test; test before + after; `lint`, typecheck, build; no rendered change; separate commit per slice |
+| **A2** | `SiteHeader` Extract Hook + Component; scroll-spy, header offset, menu dismissal, responsive menu + navigation | Keyboard, Escape, outside, blur, scroll/hash/resize, responsive 320px+, axe, screenshot; don’t take over A1 edits in same file without split |
+| **A3** | Shared `Section` + `SectionHeading`; optional `DivisionsSection.highlight` | Rendered markup + class + `id` + `aria` + title/layout no-change; `.division-card`, `.publication-card`, `.member-card`, `#kegiatan`, `#disclaimer`, actual `.event-card` baseline |
+| **A4** | Poor Naming + `NavigationItem`, renames, `jscpd`, `Lizard`, report + review | Re-measure vs baseline; `git diff`, `git status`, secret scan; `render` + test-data no-change; report progress + kendala + rencana sisa |
+
+One member can take smell #1 + report; with fewer members don’t attempt all five. Every member runs tests before + after and commits one small change at a time; no feature in refactoring PR.
+
+### 5. Cara kerja per slice
+
+```sh
+git switch -c feature/sprint2-clean-code
+pnpm install --frozen-lockfile
+
+# test baseline + output saved
+pnpm lint
+pnpm typecheck
+pnpm build
+node --test "tests/unit/*.test.ts"
+
+# one smell only:
+# test first → one small refactoring → test again → full checks
+# commit per file; no generated / secrets / test weakened
+```
+
+---
+
+## B. Progress
+
+### Completed + committed in this Sprint 2 slice
+
+**Smell:** Long Method + Magic Number (partial), **not** Large Component / Duplicate Code / Poor Naming.
+**Refactoring:** **Extract Method** `isAtPageBottom(scrollY, viewportHeight, scrollHeight, tolerance?)`; **Replace Magic Number with Constant** `BOTTOM_SCROLL_TOLERANCE_PX = 2`, `SCROLL_PADDING_TOLERANCE_PX = 2`; caller `SiteHeader` uses helper + named tolerance. Original `window.scrollY > 0`, section scan, `requestAnimationFrame`, `ResizeObserver`, rendered markup, output + behavior preserved. No public content change.
+
+| File | Commit | Change |
+|---|---|---|
+| `tests/unit/is-at-page-bottom.test.ts` | [`2f9a551`](https://github.com/dinaslvi/gibei-uisi/commit/2f9a55177178bab54582c87864ab075b9160b0fb) `test: add page-bottom boundary checks` | Focused tests: named tolerances, `scrollHeight - 2`, boundary `-1`, full bottom, explicit tolerance, no scroll distance |
+| `src/components/site/is-at-page-bottom.ts` | [`9ea2332`](https://github.com/dinaslvi/gibei-uisi/commit/9ea2332fd61fa0623b3f3634bfa00b788122366d) `refactor: extract page-bottom check` | New pure helper + named tolerances; no feature change |
+| `src/components/site/SiteHeader.tsx` | [`a8b2592`](https://github.com/dinaslvi/gibei-uisi/commit/a8b2592c0e84c1396780e05a92c32e62d66dea8f) `refactor: name scroll-spy tolerances` | Replace hardcoded `+2`, `scrollHeight - 2`, use `isAtPageBottom`; same `scrollPaddingTop`, `scrollY`, `scrollHeight`, `innerHeight`, `scrollY > 0`, `current` logic |
+| this `docs/sprint2-clean-code.md` | pending summary commit | Sprint2 rencana + progress + test output + blockers + remaining plan |
+
+**Other repo baseline:** Phase1 PR #75 merged; its 17 per-file commits + merge `e87ac05`. This Sprint2 branch doesn’t repeat Phase1 work.
+
+### Re-measure vs baseline
+
+| Check | Before Sprint 2 slice | After refactoring | Result |
+|---|---|---|---|
+| Full unit | **18/18 passed** | **23/23 passed** | +5 focused tests; no original test removed/weakened |
+| Focused `is-at-page-bottom` | helper not present; baseline expression verified in browser | **5/5 passed** | boundary + explicit tolerance + no-scroll cases |
+| `pnpm lint` | passed | **passed** | no warnings |
+| `pnpm typecheck` | passed | **passed** | Next typegen + `tsc --noEmit` |
+| `pnpm build` | passed | **passed** | Next 16 webpack production build |
+| `git diff --check` | passed | **passed** | final check repeated after docs |
+| Public rendering no-change | `.division-card=8`, `.publication-card=3`, `.event-card=0`, `#kegiatan figure=2`, `h1=1`, no console errors | same checks after + `#kontak`, `atBottom=true`, no console errors | **checked available DOM + runtime**; full screenshot visual + Playwright + axe not run |
+| Scroll-spy behavior | scroll to bottom `aria-current=location`, `#kontak`, console `[]`, `atBottom=true` | scroll to bottom `aria-current=location`, `#kontak`, console `[]`, `atBottom=true` | same checked scenario |
+| Lizard complexity | not measured | **not re-measured**; `SiteHeader` total line count rose 126→131 while bottom check moved out; don’t claim reduction without metric | no numeric claim |
+| `jscpd` duplication | not measured | **not re-measured** | no numeric claim |
+| `pnpm test:ui` | blocked | **blocked** | `playwright` + `@axe-core/playwright` unavailable |
+| **Mutation check** | `isAtPageBottom` `>=` temporarily changed to `<` | **4 tests failed**, restored `>=`, focused **5/5 passed** | test can catch inverted comparison; no test left weakened |
+
+### Test output evidence
+
+**Before** (baseline):
+
+```text
+node --test "tests/unit/*.test.ts"
+tests 18 / pass 18 / fail 0
+
+npx pnpm lint        PASSED
+npx pnpm typecheck   PASSED
+npx pnpm build       PASSED
+git diff --check     PASSED
+```
+
+**After** current refactoring:
+
+```text
+node --test "tests/unit/*.test.ts"
+tests 23 / pass 23 / fail 0
+
+npx pnpm lint        PASSED
+npx pnpm typecheck   PASSED
+npx pnpm build       PASSED
+```
+
+Focused:
+
+```text
+node --test tests/unit/is-at-page-bottom.test.ts
+tests 5 / pass 5 / fail 0
+```
+
+Mutation check:
+
+```text
+return scrollY + viewportHeight >= scrollHeight - tolerance;
+  → return scrollY + viewportHeight < scrollHeight - tolerance;
+tests 4 failed / 1 passed
+restored >=
+tests 5 / pass 5 / fail 0
+```
+
+### Kendala + rencana sisa sprint
+
+**Blocked / not verified**
+
+1. `pnpm test:ui` can’t start; `playwright` + `@axe-core/playwright` not installed. No full Playwright, axe, keyboard E2E, responsive suite, screenshot visual regression claim. Browser checks run separately. Can supply `UI_PLAYWRIGHT_MODULE`, `UI_AXE_MODULE`, or approve `pnpm add -D playwright @axe-core/playwright`, then run with server.
+2. `jscpd`, `Lizard`, Prettier, coverage not installed/run. No numeric duplicate/complexity reduction. Can add after permission + baseline.
+3. Node `v26.15.0`, repo asks `24.22.1`; verification on required Node still needed.
+4. **`.event-card` test baseline conflict:** `tests/browser/beranda.mjs` expects `.event-card == 2`, component renders two `<figure>`. Don’t weaken test; separately decide test correction vs component contract, no feature in refactoring.
+5. No Supabase isolated DB / Supabase CLI / Docker verification in Sprint 2. No remote/production DB; no migration reset. Phase1 Supabase runtime + RLS checks remain pending. No secrets.
+6. Team member names + per-member PR split + formatter + complexity thresholds need team decision.
+
+**Remaining sprint**
+
+- Finish **Long Method + Large Component** `SiteHeader` with `useScrollSpy`, `useHeaderOffset`, `useMenuDismissal`, `useResponsiveMenu`, `MainNavigation`; preserve DOM + public behavior + keyboard + responsive + cleanup.
+- Finish **Duplicate Code** `Section` + `SectionHeading` across Divisi / Pengurus / Publication / Events; no title/layout redesign.
+- Finish **Poor Naming + `NavigationItem` + Rename**; `current→currentSectionId`, `frame→animationFrameId`, `open→isNavigationOpen`, `navigate→navigateToSection`, `disposed→isDisposed`.
+- Remaining **Magic Number** `1200`, shared CSS breakpoint, `'beranda'`, perhaps `scrollPaddingTop`, `headerHeight`; don’t rename unrelated numbers.
+- Optional `DivisionsSection.highlight`.
+- Re-measure `Lizard`, `jscpd`, full `pnpm test:ui`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, full unit + no-change + no-draft-leak + secrets + `git diff`.
+- Fill **commit/PR links**, owner names, **test output BEFORE + AFTER**, kendala + sisa sprint in this report; final code review + scope audit; human approval. No merge/push performed.
+
+**Not touched intentionally:** public layout / titles / content / other sections / features; `renderSeed`, P2 assets, P3 section CRUD; `next-env.d.ts`; `.env`, `.env.local`, `.env.example`; old conflicting docs (`docs/rebuild-v2.md`, old PRD / plans, `tasks/*`); remote DB / production; no test data or logs changed.

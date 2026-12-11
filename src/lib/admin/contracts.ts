@@ -93,3 +93,21 @@ export const STATIC_SECTION_KEYS = [
   'disclaimer',
   'note',
 ] as const;
+
+export const ADMIN_SECTIONS = [
+  { id: 'divisi', href: '/admin/divisi', label: 'Divisi', title: 'Divisi' },
+  { id: 'pengurus', href: '/admin/pengurus', label: 'Anggota Pengurus', title: 'Anggota Pengurus' },
+  { id: 'riset', href: '/admin/riset', label: 'Riset', title: 'Riset Terkini Mahasiswa' },
+  {
+    id: 'dokumentasi',
+    href: '/admin/dokumentasi',
+    label: 'Dokumentasi',
+    title: 'Foto & Dokumentasi Kegiatan GIBEI',
+  },
+] as const;
+
+export type AdminSectionId = (typeof ADMIN_SECTIONS)[number]['id'];
+
+export function isAdminSection(value: unknown): value is AdminSectionId {
+  return ADMIN_SECTIONS.some((section) => section.id === value);
+}

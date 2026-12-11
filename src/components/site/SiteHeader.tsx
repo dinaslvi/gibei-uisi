@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from './Brand';
 import { Icon } from './Icon';
+import { isAtPageBottom, SCROLL_PADDING_TOLERANCE_PX } from './is-at-page-bottom';
 
 const navigation = [
   ['beranda', 'Beranda'],
@@ -38,13 +39,17 @@ export function SiteHeader() {
         root.style.setProperty('--header-offset', `${headerHeight}px`);
       }
       // Anchor scrolling can round fractional section positions by a CSS pixel.
-      const activationLine = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 2;
+      const activationLine =
+        parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + SCROLL_PADDING_TOLERANCE_PX;
       let current = 'beranda';
       for (const section of sections) {
         if (section.getBoundingClientRect().top <= activationLine) current = section.id;
       }
       // The last section may not reach the header when the viewport is tall.
-      if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+      if (
+        window.scrollY > 0 &&
+        isAtPageBottom(window.scrollY, window.innerHeight, document.documentElement.scrollHeight)
+      ) {
         current = sections.at(-1)?.id ?? current;
       }
       setActiveSection(current);

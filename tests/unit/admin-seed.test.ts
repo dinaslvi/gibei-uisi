@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   SEED_NOTICE,
   seedDivisions,
@@ -91,4 +92,50 @@ test('Documentation seed preserves current two safe images + alt + ordering', ()
   ]);
   assert.ok(seedDocumentation.every((item) => item.imageAssetId === null && item.caption === null));
   assert.deepEqual(seedDocumentation.map((item) => item.sortOrder), [10, 20]);
+});
+
+test('reversible Phase1 migration adds approved schema + RLS + ordered safe seed without scope creep', () => {
+  const migrationPath = new URL(
+    '../../supabase/migrations/20261205000000_admin_dashboard.sql',
+    import.meta.url,
+  );
+  const sql = readFileSync(migrationPath, 'utf8');
+
+  for (const table of ['admins', 'assets', 'divisions', 'members', 'research', 'documentation']) {
+    assert.ok(sql.includes(`create table if not exists public.${table}`), table);
+    assert.ok(sql.includes(`alter table public.${table} enable row level security`), table);
+  }
+  assert.ok(!sql.includes('create table public.events'));
+  assert.ok(!sql.includes('create table if not exists public.events'));
+  assert.ok(!sql.includes("'review'"));
+  assert.ok(!sql.includes('service_role'));
+  assert.ok(sql.includes('admins_one_active'));
+  assert.ok(sql.includes('unique index if not exists admins_one_active'));
+  assert.ok(sql.includes('on public.admins ((1))'));
+  assert.ok(sql.includes('where is_active'));
+  assert.ok(sql.includes('create or replace function public.is_admin()'));
+  assert.ok(sql.includes('(select auth.uid())'));
+  assert.ok(sql.includes('security definer'));
+  assert.ok(sql.includes("set search_path = ''"));
+  assert.ok(sql.includes("check (status in ('draft', 'published'))"));
+  assert.ok(sql.includes('sort_order'));
+  assert.ok(sql.includes('created_at'));
+  assert.ok(sql.includes('updated_at'));
+  assert.ok(sql.includes('owner_admin_id'));
+  assert.ok(sql.includes('photo_asset_id'));
+  assert.ok(sql.includes('file_asset_id'));
+  assert.ok(sql.includes('cover_asset_id'));
+  assert.ok(sql.includes('image_asset_id'));
+  assert.ok(sql.includes('references public.assets(id)'));
+  assert.ok(sql.includes('check (image_asset_id is not null or image_path is not null)'));
+  assert.ok(sql.includes('status = \'published\''));
+  assert.ok(sql.includes('public.is_admin()'));
+  assert.ok(sql.includes('with check (public.is_admin())'));
+  assert.ok(sql.includes('order by sort_order, id'));
+  assert.ok(sql.includes('on conflict (id) do nothing'));
+  assert.ok(sql.includes(SEED_NOTICE));
+  assert.ok(sql.includes('drop table if exists public.documentation'));
+  assert.ok(sql.includes('drop function if exists public.is_admin()'));
+  assert.ok(sql.includes('drop function if exists public.set_updated_at()'));
+  assert.ok(sql.includes('set_updated_at()'));
 });
